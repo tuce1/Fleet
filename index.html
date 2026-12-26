@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f3d33">
+<title>جاهزية السيارات</title>
+<link rel="manifest" href="manifest.json" crossorigin="use-credentials"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon.png">
+<style>
+:root{color-scheme:light;--bg:#eef2ef;--card:#fff;--ink:#17201d;--mut:#66736d;--r:#c0392b;--g:#1d8a57;--y:#b7791f;--head:#0f3d33}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1412;--card:#1c2421;--ink:#ecf1ee;--mut:#98a59f;--r:#f2786b;--g:#55c990;--y:#eab257}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,Tahoma,sans-serif;padding-bottom:90px}
+header{background:var(--head);color:#fff;padding:calc(18px + env(safe-area-inset-top,0px)) 18px 22px;border-radius:0 0 28px 28px}
+header h1{margin:0;font-size:1.3rem}
+main{max-width:640px;margin:auto;padding:12px}
+h2{font-size:1.05rem;margin:20px 4px 8px}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid #8884;border-radius:14px;padding:11px}
+input,select,textarea{width:100%}
+.card{display:block;width:100%;text-align:right;border:0;border-radius:18px;padding:14px;margin-bottom:8px;box-shadow:0 4px 14px #0001}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.three .card{text-align:center;font-size:.85rem}.three b{display:block;font-size:2rem}
+.g{color:var(--g)}.r{color:var(--r)}.y{color:var(--y)}
+.bar{display:flex;height:8px;border-radius:9px;overflow:hidden;background:#8883;margin:8px 0 4px}
+.bar i{background:var(--g)}
+small{color:var(--mut);display:block}
+.row{display:flex;gap:8px;margin:8px 0}.row>*{flex:1}
+.pri{background:var(--head);color:#fff;border:0}
+#fab{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:16px;right:16px;max-width:600px;margin:auto;box-shadow:0 6px 20px #0005}
+dialog{background:var(--bg);color:var(--ink);border:0;border-radius:24px 24px 0 0;width:100%;max-width:600px;margin:auto auto 0;padding:18px}
+dialog::backdrop{background:#0008}
+label{display:block;margin-top:8px}
+body{background:linear-gradient(180deg,var(--bg),var(--bg));font-family:"Segoe UI",system-ui,Tahoma,sans-serif}
+header{background:linear-gradient(135deg,#0b2e4f,#0f766e 60%,#14b8a6);padding-bottom:56px;border-radius:0 0 36px 36px}
+header h1{font-size:1.5rem}
+main{margin-top:-44px;position:relative}
+.card{border-radius:22px;box-shadow:0 8px 24px #0b2e4f1f;animation:up .35s ease both}
+@keyframes up{from{opacity:0;transform:translateY(10px)}}
+@media(prefers-reduced-motion:reduce){.card{animation:none}}
+.three .card{border-top:5px solid currentColor;padding:12px 4px}
+.three b{font-size:2.3rem}
+h2{border-inline-start:5px solid #14b8a6;padding-inline-start:10px;margin-top:26px}
+.chart{display:flex;align-items:center;gap:18px;justify-content:center;padding:20px}
+.donut{width:160px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;flex:none}
+.donut div{width:116px;aspect-ratio:1;border-radius:50%;background:var(--card);display:grid;place-content:center;text-align:center;font-size:2rem;font-weight:700}
+.donut small,.legend small{font-size:.8rem;font-weight:400}
+.legend p{margin:8px 0;font-weight:600}
+.bar{height:14px}.bar i.g{background:var(--g)}.bar i.r{background:var(--r)}.bar i.y{background:var(--y)}
+.pri{background:linear-gradient(135deg,#0b2e4f,#0f766e)}
+.card[data-c]{border-inline-start:6px solid #14b8a6}
+</style>
+</head>
+<body>
+<header><h1>جاهزية السيارات</h1><div id="sub"></div></header>
+<main id="app"></main>
+<button id="fab" class="pri" data-a="new">+ إضافة سيارة</button>
+<dialog id="dlg">
+<label>اسم / نوع السيارة<input id="name" list="names"></label><datalist id="names"></datalist>
+<label>رقم السيارة<input id="num"></label>
+<label>القسم<select id="sec"></select></label>
+<label>الحالة<select id="st"><option value="0">جاهز</option><option value="1">غير جاهز</option><option value="2">جاري الإصلاح</option></select></label>
+<label>الملاحظات / العطل<textarea id="note" rows="3"></textarea></label>
+<div id="err" class="r" role="alert"></div>
+<div class="row"><button class="pri" data-a="save">حفظ</button><button data-a="close">إغلاق</button></div>
+<button id="del" class="r" data-a="del" style="width:100%">حذف السيارة</button>
+</dialog>
+<input type="file" id="file" accept=".json" hidden>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
+<script>
+const $=id=>document.getElementById(id),ST=['جاهز','غير جاهز','جاري الإصلاح'],CL=['g','r','y'],KEY='fleet-v2';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+let D={secs:[],cars:[]},view=null,cur=null,q='';
+try{
+  const s=localStorage.getItem(KEY);
+  if(s)D=JSON.parse(s);
+  else D.cars=(JSON.parse(localStorage.getItem('fleet-cars'))||[]).map(c=>({id:c.id,name:'غير مسمى',num:c.num,sec:'',st:c.ok?0:1,note:[c.fault,c.note].filter(Boolean).join(' - ')}));
+}catch(e){alert('تعذر قراءة البيانات المحفوظة')}
+function store(){try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){alert('ما انحفظت البيانات! خذ نسخة احتياطية.')}draw()}
+const secName=id=>(D.secs.find(s=>s.id===id)||{name:'بدون قسم'}).name;
+const sort=a=>[...a].sort((x,y)=>x.name.localeCompare(y.name,'ar'));
+const pct=a=>a.length?Math.round(a.filter(c=>c.st===0).length/a.length*100):0;
+const pick=v=>D.cars.filter(c=>(v.st==null||c.st===v.st)&&(v.sec==null||c.sec===v.sec)&&(v.name==null||c.name===v.name));
+const stats=(a,v)=>'<div class="three">'+ST.map((t,i)=>`<button class="card ${CL[i]}" data-v='${esc(JSON.stringify({...v,st:i}))}'><b>${a.filter(c=>c.st===i).length}</b>${t}</button>`).join('')+'</div>';
+const group=(title,a,v)=>`<button class="card" data-v='${esc(JSON.stringify(v))}'><strong>${esc(title)}</strong> (${a.length})${stack(a)}<small>الجاهزية ${pct(a)}% · جاهز ${a.filter(c=>c.st===0).length} · غير جاهز ${a.filter(c=>c.st===1).length} · إصلاح ${a.filter(c=>c.st===2).length}</small></button>`;
+const cards=a=>sort(a).map(c=>`<button class="card" data-c="${esc(c.id)}"><strong>${esc(c.name)} — ${esc(c.num)}</strong> <span class="${CL[c.st]}">● ${ST[c.st]}</span><small>${esc(secName(c.sec))}${c.note?' · '+esc(c.note):''}</small></button>`).join('')||'<small>لا توجد سيارات</small>';
+const donut=a=>{
+  const n=a.length||1,g=a.filter(c=>c.st===0).length/n*100,r=a.filter(c=>c.st===1).length/n*100,y=a.filter(c=>c.st===2).length/n*100;
+  const bg=a.length?`conic-gradient(var(--g) 0 ${g}%,var(--r) 0 ${g+r}%,var(--y) 0 100%)`:'#8883';
+  return `<div class="card chart"><div class="donut" style="background:${bg}" role="img" aria-label="نسبة الجاهزية ${pct(a)}%"><div>${pct(a)}%<small>جاهزية</small></div></div><div class="legend">${[g,r,y].map((v,i)=>`<p class="${CL[i]}">● ${ST[i]} <small>${Math.round(v)}%</small></p>`).join('')}</div></div>`;
+};
+const stack=a=>'<div class="bar">'+CL.map((k,i)=>`<i class="${k}" style="width:${a.length?a.filter(c=>c.st===i).length/a.length*100:0}%"></i>`).join('')+'</div>';
+const exp='<div class="row"><button data-a="xl">تقرير Excel</button><button data-a="wd">تقرير Word</button></div>';
+function draw(){
+  $('sub').textContent=`إجمالي السيارات ${D.cars.length} · نسبة الجاهزية ${pct(D.cars)}%`;
+  if(view){
+    const base={sec:view.sec,name:view.name};
+    let h='<button data-a="home">→ الرئيسية</button><h2>'+esc([view.name,view.sec!=null?secName(view.sec):null,view.st!=null?ST[view.st]:null].filter(x=>x!=null).join(' · '))+'</h2>';
+    h+=donut(pick(base))+stats(pick(base),base)+exp;
+    if(view.sec&&D.secs.some(s=>s.id===view.sec))h+='<div class="row"><button data-a="ren">تغيير اسم القسم</button><button class="r" data-a="rms">حذف القسم</button></div>';
+    $('app').innerHTML=h+cards(pick(view));return;
+  }
+  const secs=[...D.secs];if(D.cars.some(c=>!c.sec))secs.push({id:'',name:'بدون قسم'});
+  $('app').innerHTML=`<input id="q" placeholder="ابحث بالاسم أو الرقم" value="${esc(q)}"><div id="found"></div><h2>الحالة العامة</h2>${donut(D.cars)}${stats(D.cars,{})}<h2>الأقسام</h2>${secs.map(s=>group(s.name,pick({sec:s.id}),{sec:s.id})).join('')}<button data-a="adds" style="width:100%">+ إضافة قسم</button><h2>حسب النوع</h2>${[...new Set(D.cars.map(c=>c.name))].sort((a,b)=>a.localeCompare(b,'ar')).map(n=>group(n,pick({name:n}),{name:n})).join('')}<h2>التقرير الكامل</h2>${exp}<h2>النسخ الاحتياطي</h2><div class="row"><button data-a="bk">حفظ نسخة</button><button data-a="rs">استرجاع نسخة</button></div>`;
+  find();
+  $('q').oninput=e=>{q=e.target.value;find()};
+}
+const digits=s=>s.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+function find(){$('found').innerHTML=q.trim()?cards(D.cars.filter(c=>digits(c.name+' '+c.num).includes(digits(q.trim())))):''}
+function open(c){
+  cur=c;$('err').textContent='';
+  $('name').value=c?c.name:'';$('num').value=c?c.num:'';$('note').value=c?c.note:'';$('st').value=c?c.st:0;
+  $('sec').innerHTML='<option value="">بدون قسم</option>'+D.secs.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+  $('sec').value=c?c.sec:(view&&view.sec)||'';
+  $('names').innerHTML=[...new Set(D.cars.map(x=>x.name))].map(n=>`<option value="${esc(n)}">`).join('');
+  $('del').hidden=!c;$('dlg').showModal();
+}
+function down(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+const day=()=>new Date().toLocaleDateString('en-CA');
+function report(type){
+  const list=sort(pick(view||{})),head=['رقم الخانة','اسم السيارة','رقم السيارة','الحالة','الملاحظات'];
+  const rows=list.map((c,i)=>[String(i+1),c.name,c.num,ST[c.st],c.note]);
+  const title='تقرير الجاهزية '+day()+(view&&view.sec!=null?' - '+secName(view.sec):'');
+  const sum='الإجمالي: '+list.length+'، '+ST.map((t,i)=>t+': '+list.filter(c=>c.st===i).length).join('، ')+'، الجاهزية: '+pct(list)+'%';
+  if(type==='xl'){
+    const ws=XLSX.utils.aoa_to_sheet([[title],[sum],[],head,...rows]);ws['!cols']=[10,22,16,14,45].map(wch=>({wch}));
+    const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};XLSX.utils.book_append_sheet(wb,ws,'الجاهزية');
+    down('readiness-'+day()+'.xlsx',new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})]));
+  }else{
+    const X=docx,p=(t,b)=>new X.Paragraph({bidirectional:true,children:[new X.TextRun({text:t,bold:b,rightToLeft:true})]});
+    const table=new X.Table({visuallyRightToLeft:true,width:{size:100,type:X.WidthType.PERCENTAGE},rows:[head,...rows].map((r,i)=>new X.TableRow({tableHeader:!i,children:r.map(t=>new X.TableCell({children:[p(t,!i)]}))}))});
+    X.Packer.toBlob(new X.Document({sections:[{children:[p(title,true),p(sum),table]}]})).then(b=>down('readiness-'+day()+'.docx',b));
+  }
+}
+function go(v){view=v;history.pushState(v,'');draw();scrollTo(0,0)}
+onpopstate=e=>{view=e.state;draw()};
+const A={
+  new:()=>open(null),close:()=>$('dlg').close(),home:()=>{view=null;history.pushState(null,'');draw()},
+  save(){
+    const c={id:cur?cur.id:uid(),name:$('name').value.trim(),num:$('num').value.trim(),sec:$('sec').value,st:+$('st').value,note:$('note').value.trim()};
+    if(!c.name||!c.num)return $('err').textContent='اكتب اسم السيارة ورقمها';
+    if(D.cars.some(x=>x.id!==c.id&&digits(x.num)===digits(c.num)))return $('err').textContent='هذا الرقم مضاف من قبل';
+    const i=D.cars.findIndex(x=>x.id===c.id);i<0?D.cars.push(c):D.cars[i]=c;$('dlg').close();store();
+  },
+  del(){if(confirm('حذف السيارة؟')){D.cars=D.cars.filter(c=>c.id!==cur.id);$('dlg').close();store()}},
+  adds(){const n=(prompt('اسم القسم')||'').trim();if(n){D.secs.push({id:uid(),name:n});store()}},
+  ren(){const s=D.secs.find(s=>s.id===view.sec),n=(prompt('الاسم الجديد',s.name)||'').trim();if(n){s.name=n;store()}},
+  rms(){if(confirm('حذف القسم؟ سياراته تنتقل إلى «بدون قسم»')){D.cars.forEach(c=>{if(c.sec===view.sec)c.sec=''});D.secs=D.secs.filter(s=>s.id!==view.sec);view=null;store()}},
+  xl:()=>report('xl'),wd:()=>report('wd'),
+  bk:()=>down('backup-'+day()+'.json',new Blob([JSON.stringify(D)],{type:'application/json'})),
+  rs:()=>$('file').click()
+};
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-a],[data-v],[data-c]');if(!b)return;
+  if(b.dataset.a)A[b.dataset.a]();
+  else if(b.dataset.v)go(JSON.parse(b.dataset.v));
+  else open(D.cars.find(c=>c.id===b.dataset.c));
+});
+$('file').onchange=async e=>{
+  try{const n=JSON.parse(await e.target.files[0].text());
+    if(!Array.isArray(n.cars)||!Array.isArray(n.secs))throw 0;
+    if(confirm('استبدال البيانات الحالية بالنسخة ('+n.cars.length+' سيارة)؟')){D=n;view=null;store()}
+  }catch(x){alert('الملف غير صالح')}
+  e.target.value='';
+};
+draw();
+navigator.storage&&navigator.storage.persist&&navigator.storage.persist();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
